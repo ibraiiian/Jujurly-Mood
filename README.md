@@ -16,7 +16,7 @@ Gak cuma nebak mood, dia bakal kasih lo:
 Dibikin pake stack yang *sat-set* biar ga bikin pusing:
 - **React + Vite**: Biar *loading*-nya ngebut, ga pake lola.
 - **Tailwind CSS**: Styling estetik tanpa ribet, *clean look* is a must.
-- **Groq AI (Llama Vision)**: Otak dibalik semuanya. Cepet banget *literally* *blink and it's done*.
+- **Google Gemini AI (gemini-1.5-flash)**: Otak dibalik semuanya. Cepet banget *literally* *blink and it's done*.
 
 ## Cara Jalanin (Localhost) 🚀
 

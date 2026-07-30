@@ -1,6 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-const API_KEY = "AIzaSyCZVv7nS5MK6CFqZz3S1nz0KUPMaXuZ8jw";
+const API_KEY = process.env.VITE_GEMINI_API_KEY || "YOUR_API_KEY_HERE";
 const genAI = new GoogleGenerativeAI(API_KEY);
 
 const modelsToTest = [

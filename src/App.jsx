@@ -1,8 +1,7 @@
 import React, { useState, useRef } from 'react';
-import Groq from "groq-sdk";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
 import Navbar from './components/Navbar';
-// APIKeyModal tidak diperlukan - API key sudah di-hardcode
 import HeroSection from './components/HeroSection';
 import UploadSection from './components/UploadSection';
 import ResultsSection from './components/ResultsSection';
@@ -11,10 +10,10 @@ import Footer from './components/Footer';
 
 // --- CONFIGURATION ---
 // Mengambil API Key dari environment variable (file .env)
-const DEFAULT_GROQ_KEY = import.meta.env.VITE_GROQ_API_KEY;
+const DEFAULT_GEMINI_KEY = import.meta.env.VITE_GEMINI_API_KEY;
 
 const App = () => {
-  const apiKey = DEFAULT_GROQ_KEY;
+  const apiKey = DEFAULT_GEMINI_KEY;
 
   const [image, setImage] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -42,7 +41,7 @@ const App = () => {
     }
   };
 
-  // --- LOGIC: GROQ AI (VISION) ---
+  // --- LOGIC: GEMINI AI (VISION) ---
   const analyzeImage = async () => {
 
     setLoading(true);
@@ -50,9 +49,14 @@ const App = () => {
     setExtraResult(null);
 
     try {
-      const groq = new Groq({
-        apiKey: apiKey,
-        dangerouslyAllowBrowser: true
+      if (!apiKey || apiKey === "YOUR_GEMINI_API_KEY") {
+        throw new Error("API Key Gemini belum diisi. Masukkan API Key di file .env terlebih dahulu.");
+      }
+
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({
+        model: "gemini-2.5-flash",
+        generationConfig: { responseMimeType: "application/json" }
       });
 
       const prompt = `Analyze the facial expression in this image. 
@@ -67,38 +71,16 @@ Only return valid JSON, nothing else.`;
       const base64Data = image.split(',')[1];
       const mimeType = image.split(';')[0].split(':')[1] || "image/jpeg";
 
-      // Check image size (max 4MB for base64)
-      const imageSizeBytes = (base64Data.length * 3) / 4;
-      console.log("Image size (bytes):", imageSizeBytes);
-      if (imageSizeBytes > 4 * 1024 * 1024) {
-        throw new Error("Image too large. Max 4MB for base64 images.");
-      }
+      const imagePart = {
+        inlineData: {
+          data: base64Data,
+          mimeType: mimeType
+        }
+      };
 
-      const chatCompletion = await groq.chat.completions.create({
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: prompt
-              },
-              {
-                type: "image_url",
-                image_url: {
-                  url: `data:${mimeType};base64,${base64Data}`
-                }
-              }
-            ]
-          }
-        ],
-        model: "meta-llama/llama-4-scout-17b-16e-instruct",
-        temperature: 0.7,
-        max_tokens: 1024
-      });
-
-      console.log("Groq response:", chatCompletion);
-      let text = chatCompletion.choices[0]?.message?.content || "";
+      const res = await model.generateContent([prompt, imagePart]);
+      const response = await res.response;
+      let text = response.text();
 
       // Cleanup JSON string if AI adds markdown code blocks
       text = text.replace(/```json/g, "").replace(/```/g, "").trim();
@@ -106,17 +88,17 @@ Only return valid JSON, nothing else.`;
       const data = JSON.parse(text);
       setResult(data);
     } catch (err) {
-      console.error("Groq Error Details:", err);
-      let errorMessage = "Gagal menganalisa. Coba foto lain atau cek API Key lo.";
+      console.error("Gemini Error Details:", err);
+      let errorMessage = "Gagal menganalisa. Coba foto lain atau cek API Key Gemini lo.";
       if (err.message) {
-        if (err.message.includes("401") || err.message.includes("Unauthorized")) {
-          errorMessage = "API Key error. Cek lagi key-nya bener gak.";
-        } else if (err.message.includes("rate") || err.message.includes("limit")) {
-          errorMessage = "Rate limit exceeded. Coba lagi nanti ya.";
-        } else if (err.message.includes("too large") || err.message.includes("4MB")) {
-          errorMessage = "Foto terlalu gede. Coba resize dulu jadi lebih kecil.";
-        } else if (err.message.includes("model")) {
-          errorMessage = "Model error: " + err.message.substring(0, 100);
+        if (err.message.includes("API key not valid") || err.message.includes("401") || err.message.includes("API_KEY_INVALID")) {
+          errorMessage = "API Key Gemini tidak valid. Silakan periksa kembali key Anda di file .env";
+        } else if (err.message.includes("rate") || err.message.includes("429") || err.message.includes("Quota")) {
+          errorMessage = "Rate limit / Quota Gemini terlampaui. Coba lagi nanti ya.";
+        } else if (err.message.includes("too large")) {
+          errorMessage = "Foto terlalu besar. Coba gunakan foto berukuran lebih kecil.";
+        } else {
+          errorMessage = err.message;
         }
       }
       setError(errorMessage);
@@ -125,7 +107,7 @@ Only return valid JSON, nothing else.`;
     }
   };
 
-  // --- LOGIC: GROQ AI (TEXT ONLY) ---
+  // --- LOGIC: GEMINI AI (TEXT ONLY) ---
   const generateExtraContent = async (type) => {
     if (!apiKey || !result) return;
 
@@ -134,10 +116,8 @@ Only return valid JSON, nothing else.`;
     setExtraResult(null);
 
     try {
-      const groq = new Groq({
-        apiKey: apiKey,
-        dangerouslyAllowBrowser: true
-      });
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
       let prompt = "";
       if (type === 'lyrics') {
@@ -152,22 +132,14 @@ Style: Indonesian Tongkrongan Slang. Make it spicy but fun.
 Output ONLY the roast text.`;
       }
 
-      const chatCompletion = await groq.chat.completions.create({
-        messages: [
-          {
-            role: "user",
-            content: prompt
-          }
-        ],
-        model: "llama-3.3-70b-versatile",
-        temperature: 0.8,
-        max_tokens: 512
-      });
+      const res = await model.generateContent(prompt);
+      const response = await res.response;
+      const text = response.text();
 
-      setExtraResult(chatCompletion.choices[0]?.message?.content || "");
+      setExtraResult(text || "");
 
     } catch (err) {
-      console.error(err);
+      console.error("Gemini Extra Error:", err);
       setExtraResult("Yah, AI-nya lagi bengong. Coba lagi gih.");
     } finally {
       setExtraLoading(false);
