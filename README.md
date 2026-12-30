@@ -34,8 +34,12 @@ Kalo lo mau *run* di laptop lo sendiri, gas ikutin step ini. Gampang kok, ga per
     npm install
     ```
 
-3.  **Setup Environment (Optional)**
-    API Key udah di-*hardcode* buat demo (jangan dipake macem-macem ye), tapi kalo mau ganti pake key lo sendiri, *feel free* ubah di `src/App.jsx`.
+3.  **Setup Environment**
+    Salin `.env.example` jadi `.env`, terus isi `VITE_GEMINI_API_KEY` pake key lo sendiri dari Google AI Studio.
+    ```bash
+    cp .env.example .env
+    ```
+    File `.env` udah di-*ignore* Git, jadi jangan di-*commit* ya. Inget juga, semua variabel berawalan `VITE_` ikut kebawa ke file hasil *build* dan bisa dibaca pengunjung, jadi cara ini cuma buat jalanin di laptop sendiri.
 
 4.  **Gas Run!**
     ```bash
